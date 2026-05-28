@@ -291,3 +291,145 @@ class reporter:
             },
             "entries": enriched_sorted,
         }
+
+
+# ---------- orchestrator + CLI ------------------------------------------
+
+import argparse
+import sys
+from datetime import date
+from pathlib import Path
+
+
+def _candidate_to_dict(c) -> dict:
+    """HfApi().list_datasets(...) yields DatasetInfo objects; convert to plain dicts."""
+    if isinstance(c, dict):
+        return c
+    card = getattr(c, "cardData", None) or {}
+    if hasattr(card, "to_dict"):
+        card = card.to_dict()
+    return {
+        "id": getattr(c, "id", ""),
+        "downloads": getattr(c, "downloads", 0) or 0,
+        "likes": getattr(c, "likes", 0) or 0,
+        "tags": list(getattr(c, "tags", []) or []),
+        "cardData": card,
+    }
+
+
+def _diff_metadata(entry: dict, hf_meta: dict) -> list[dict]:
+    diffs = []
+    catalog_license = (entry.get("license") or "").lower()
+    hf_license = (hf_meta.get("license") or "").lower()
+    if hf_license and hf_license not in catalog_license:
+        diffs.append({"field": "license", "catalog": entry.get("license"), "hf": hf_meta.get("license")})
+    return diffs
+
+
+def _self_test_round_trip(text: str) -> None:
+    """Abort if parser cannot round-trip the catalog."""
+    parsed = catalog_io.parse(text)
+    re_emitted = catalog_io.emit(parsed)
+    re_parsed = catalog_io.parse(re_emitted)
+    if parsed != re_parsed:
+        raise SystemExit("validate.py: catalog round-trip self-test failed; aborting before mutation.")
+
+
+def _process_entry(entry: dict, api, run_date: str) -> dict:
+    name = entry.get("name", "")
+
+    # 1. HF search + match
+    try:
+        raw = list(api.list_datasets(search=name, limit=10))
+        candidates = [_candidate_to_dict(c) for c in raw]
+        match = hf_matcher.match(entry, candidates)
+    except Exception as e:  # rate limit, network, etc.
+        entry["validation"] = {
+            "verified_at": run_date, "hf_id": "ERROR", "error": type(e).__name__,
+            "links_status": [],
+        }
+        return entry
+
+    validation = {"verified_at": run_date}
+
+    if match["hf_id"]:
+        validation["hf_id"] = match["hf_id"]
+        validation["hf_url"] = f"https://huggingface.co/datasets/{match['hf_id']}"
+        try:
+            hf_meta = hf_metadata.fetch(match["hf_id"], api=api)
+        except Exception as e:
+            validation["hf_id"] = "ERROR"
+            validation["error"] = f"metadata: {type(e).__name__}"
+            validation["links_status"] = []
+            entry["validation"] = validation
+            return entry
+        validation["hf_metadata"] = hf_meta
+        validation["metadata_diffs"] = _diff_metadata(entry, hf_meta)
+    else:
+        validation["hf_id"] = None
+        validation["hf_candidates"] = match["candidates"]
+
+    # 2. Link checks (sync wrapper around async)
+    urls = [l["url"] for l in entry.get("links", []) if l.get("url")]
+    if entry.get("paper", {}).get("url"):
+        urls.append(entry["paper"]["url"])
+    validation["links_status"] = _asyncio.run(link_checker.check_urls(urls)) if urls else []
+
+    entry["validation"] = validation
+    return entry
+
+
+def run(data_js_path: Path, report_path: Path | None = None, run_date: str | None = None) -> None:
+    run_date = run_date or date.today().isoformat()
+    data_js_path = Path(data_js_path)
+    report_path = Path(report_path) if report_path else data_js_path.parent / "validation_report.json"
+
+    original_text = data_js_path.read_text()
+    _self_test_round_trip(original_text)
+
+    catalog = catalog_io.parse(original_text)
+    api = HfApi()
+
+    enriched_flat = []
+    catalog["meta"].pop("sources", None)
+    catalog["meta"]["last_validated"] = run_date
+
+    for domain in catalog["domains"]:
+        for group in domain["groups"]:
+            for entry in group["entries"]:
+                entry.pop("sources", None)
+                _process_entry(entry, api, run_date)
+                enriched_flat.append({
+                    "domain": domain["id"], "group": group["id"],
+                    "name": entry["name"], "validation": entry["validation"],
+                })
+
+    # Backup, then atomic write.
+    backup = data_js_path.with_suffix(data_js_path.suffix + ".bak")
+    backup.write_text(original_text)
+    tmp = data_js_path.with_suffix(data_js_path.suffix + ".tmp")
+    tmp.write_text(catalog_io.emit(catalog))
+    tmp.replace(data_js_path)
+
+    report = reporter.build_report(enriched_flat, run_date=run_date)
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False))
+
+    s = report["summary"]
+    print(
+        f"validate.py: {s['total']} entries · matched={s['matched']} "
+        f"unmatched={s['unmatched']} errored={s['errored']} "
+        f"dead_links={s['dead_links']} diffs={s['metadata_diffs']}"
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Validate data.js against HF Hub and link liveness.")
+    parser.add_argument("--data-js", default="data.js", help="Path to data.js")
+    parser.add_argument("--report", default="validation_report.json", help="Output report path")
+    args = parser.parse_args(argv)
+    run(Path(args.data_js), Path(args.report))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
