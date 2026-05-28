@@ -164,7 +164,7 @@ Removed from every entry — that field referenced the deleted PDFs.
 
 ## Catalog Write Safety
 
-1. Self-test: parse `data.js` → re-emit unchanged → byte-diff against original. Abort if non-trivial diff (parser bug).
+1. Self-test: parse `data.js` → re-emit → re-parse. Abort if the re-parsed dict is not logically equal to the first parse (parser bug). Output is not byte-identical to the original — the emitter intentionally normalizes whitespace and rewrites the header — so the check is logical equality, not byte equality.
 2. Write `data.js.bak` (overwrites previous backup) before any mutation.
 3. Write enriched output to `data.js.tmp`, then atomic rename to `data.js`.
 
@@ -175,7 +175,7 @@ Re-running on an already-enriched `data.js` re-validates everything and replaces
 ## Testing
 
 ### Unit tests (no network)
-- `catalog_io`: round-trip fixture → parse → re-emit byte-equal; idempotent re-run on enriched input; comment preservation; entry-order preservation.
+- `catalog_io`: round-trip fixture → parse → re-emit → re-parse equal (logical, not byte); idempotent re-run on enriched input; entry-order preservation; top-level `gaps` key (which the orchestrator does not iterate but must preserve) round-trips intact.
 - `hf_matcher`: canned `list_datasets` responses → assert correct winner for Spider 1.0, BIRD-SQL, ambiguous case (should return `null`).
 - `reporter`: snapshot test on synthetic enrichment result.
 

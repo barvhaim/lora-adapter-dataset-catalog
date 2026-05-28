@@ -29,6 +29,15 @@ def test_emit_starts_with_window_catalog_assignment():
     assert emitted.rstrip().endswith("};")
 
 
+def test_gaps_top_level_key_round_trips():
+    """The orchestrator does not iterate `gaps`, so it must pass through unchanged."""
+    catalog = catalog_io.parse(FIXTURE.read_text())
+    assert "gaps" in catalog
+    assert catalog["gaps"][0]["area"] == "Test gap"
+    re_parsed = catalog_io.parse(catalog_io.emit(catalog))
+    assert re_parsed["gaps"] == catalog["gaps"]
+
+
 def test_idempotent_re_emit_on_already_enriched_catalog():
     """An entry already containing a `validation` block must not be duplicated or nested."""
     catalog = catalog_io.parse(FIXTURE.read_text())

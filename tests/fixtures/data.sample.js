@@ -66,5 +66,9 @@ window.CATALOG = {
         }
       ]
     }
+  ],
+
+  gaps: [
+    { area: "Test gap", coverage: "thin", summary: "Synthetic gap for fixture coverage." }
   ]
 };
