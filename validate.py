@@ -189,3 +189,58 @@ class hf_metadata:
             "tags": list(getattr(info, "tags", []) or []),
             "gated": gated,
         }
+
+
+# ---------- link_checker -------------------------------------------------
+
+import asyncio as _asyncio
+
+import httpx
+
+
+_TIMEOUT_S = 5.0
+_CONCURRENCY = 10
+_MAX_REDIRECTS = 5
+
+
+class link_checker:
+    """Async HEAD probes for catalog URLs. No body downloads."""
+
+    @staticmethod
+    async def _check_one(client: httpx.AsyncClient, url: str) -> dict:
+        try:
+            resp = await client.head(url, follow_redirects=True, timeout=_TIMEOUT_S)
+            if resp.status_code in (405, 403, 501):
+                # HEAD rejected; try a tiny GET.
+                resp = await client.get(
+                    url,
+                    headers={"Range": "bytes=0-0"},
+                    follow_redirects=True,
+                    timeout=_TIMEOUT_S,
+                )
+            return {
+                "url": url,
+                "status": resp.status_code,
+                "final_url": str(resp.url) if str(resp.url) != url else url,
+            }
+        except httpx.TimeoutException:
+            return {"url": url, "status": "timeout", "final_url": url}
+        except httpx.ConnectError as e:
+            kind = "tls_error" if "SSL" in str(e) or "TLS" in str(e) else "dns_error"
+            return {"url": url, "status": kind, "final_url": url}
+        except httpx.HTTPError:
+            return {"url": url, "status": "error", "final_url": url}
+
+    @staticmethod
+    async def check_urls(urls: list[str], transport: httpx.BaseTransport | None = None) -> list[dict]:
+        sem = _asyncio.Semaphore(_CONCURRENCY)
+        client_kwargs = {"max_redirects": _MAX_REDIRECTS}
+        if transport is not None:
+            client_kwargs["transport"] = transport
+
+        async def _bounded(client, url):
+            async with sem:
+                return await link_checker._check_one(client, url)
+
+        async with httpx.AsyncClient(**client_kwargs) as client:
+            return await _asyncio.gather(*[_bounded(client, u) for u in urls])
