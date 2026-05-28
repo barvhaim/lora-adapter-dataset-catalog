@@ -42,3 +42,94 @@ class catalog_io:
         )
         body = json.dumps(catalog, indent=2, ensure_ascii=False)
         return f"{header}window.CATALOG = {body};\n"
+
+
+# ---------- hf_matcher ---------------------------------------------------
+
+import re as _re
+
+from rapidfuzz import fuzz
+
+
+_ARXIV_RE = _re.compile(r"arxiv\.org/abs/([\d.]+)", _re.IGNORECASE)
+_GH_RE = _re.compile(r"github\.com/([\w.-]+/[\w.-]+)", _re.IGNORECASE)
+_MATCH_THRESHOLD = 0.85
+
+
+class hf_matcher:
+    """Match a catalog entry to a Hugging Face dataset id."""
+
+    @staticmethod
+    def _arxiv_id(url: str | None) -> str | None:
+        if not url:
+            return None
+        m = _ARXIV_RE.search(url)
+        return m.group(1) if m else None
+
+    @staticmethod
+    def _github_repos(links: list[dict]) -> set[str]:
+        repos = set()
+        for link in links or []:
+            m = _GH_RE.search(link.get("url", ""))
+            if m:
+                repos.add(m.group(1).lower().rstrip(".git"))
+        return repos
+
+    @staticmethod
+    def _name_variants(name: str) -> list[str]:
+        # Split on '/' and '·' to handle multi-name entries.
+        parts = _re.split(r"\s*[/·]\s*", name)
+        return [p.strip() for p in parts if p.strip()]
+
+    @staticmethod
+    def _signal_score(entry: dict, candidate: dict) -> tuple[float, str]:
+        card = (candidate.get("cardData") or {})
+        card_text = json.dumps(card).lower()
+
+        arxiv_id = hf_matcher._arxiv_id(entry.get("paper", {}).get("url"))
+        if arxiv_id and arxiv_id in card_text:
+            return 1.0, f"arxiv {arxiv_id} in cardData"
+
+        for repo in hf_matcher._github_repos(entry.get("links", [])):
+            if repo in card_text:
+                return 1.0, f"github {repo} in cardData"
+
+        return 0.0, "no corroborating signal"
+
+    @staticmethod
+    def _name_similarity(entry_name: str, candidate_id: str) -> float:
+        # Compare against the dataset slug (after the '/').
+        slug = candidate_id.split("/")[-1]
+        best = 0.0
+        for variant in hf_matcher._name_variants(entry_name):
+            score = fuzz.token_set_ratio(variant.lower(), slug.lower()) / 100.0
+            best = max(best, score)
+        return best
+
+    @staticmethod
+    def match(entry: dict, candidates: list[dict]) -> dict:
+        """Return {hf_id, score, candidates} for one entry.
+
+        candidates is a list of dicts as returned by HfApi().list_datasets(...)
+        (already converted to plain dicts by the caller).
+        """
+        scored = []
+        for c in candidates:
+            name_sim = hf_matcher._name_similarity(entry["name"], c["id"])
+            signal, reason = hf_matcher._signal_score(entry, c)
+            combined = 0.6 * name_sim + 0.4 * signal
+            scored.append({
+                "id": c["id"],
+                "score": round(combined, 3),
+                "name_sim": round(name_sim, 3),
+                "signal": signal,
+                "reason": reason,
+                "downloads": c.get("downloads", 0),
+            })
+        # Sort by combined score desc, downloads desc as tiebreaker.
+        scored.sort(key=lambda s: (-s["score"], -s["downloads"]))
+        top3 = scored[:3]
+
+        if scored and scored[0]["score"] >= _MATCH_THRESHOLD and scored[0]["signal"] >= 1.0:
+            return {"hf_id": scored[0]["id"], "score": scored[0]["score"], "candidates": top3}
+        return {"hf_id": None, "score": scored[0]["score"] if scored else 0.0, "candidates": top3}
