@@ -130,6 +130,9 @@ class hf_matcher:
         scored.sort(key=lambda s: (-s["score"], -s["downloads"]))
         top3 = scored[:3]
 
-        if scored and scored[0]["score"] >= _MATCH_THRESHOLD and scored[0]["signal"] >= 1.0:
-            return {"hf_id": scored[0]["id"], "score": scored[0]["score"], "candidates": top3}
+        # Match if: (1) strong corroborating signal, OR (2) score above threshold
+        if scored:
+            top = scored[0]
+            if top["signal"] >= 1.0 or top["score"] >= _MATCH_THRESHOLD:
+                return {"hf_id": top["id"], "score": top["score"], "candidates": top3}
         return {"hf_id": None, "score": scored[0]["score"] if scored else 0.0, "candidates": top3}

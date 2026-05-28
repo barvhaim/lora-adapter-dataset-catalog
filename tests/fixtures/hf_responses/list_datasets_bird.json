@@ -1,0 +1,19 @@
+[
+  {
+    "id": "bird-bench/BIRD",
+    "downloads": 8000,
+    "likes": 150,
+    "tags": [],
+    "cardData": {
+      "license": "cc-by-sa-4.0",
+      "paper": "https://arxiv.org/abs/2305.03111"
+    }
+  },
+  {
+    "id": "fork/bird-clone",
+    "downloads": 3,
+    "likes": 0,
+    "tags": [],
+    "cardData": {}
+  }
+]
