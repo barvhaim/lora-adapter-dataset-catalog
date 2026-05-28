@@ -136,3 +136,56 @@ class hf_matcher:
             if top["signal"] >= 1.0 or top["score"] >= _MATCH_THRESHOLD:
                 return {"hf_id": top["id"], "score": top["score"], "candidates": top3}
         return {"hf_id": None, "score": scored[0]["score"] if scored else 0.0, "candidates": top3}
+
+
+# ---------- hf_metadata --------------------------------------------------
+
+from huggingface_hub import HfApi
+from huggingface_hub.utils import HfHubHTTPError, GatedRepoError
+
+
+class hf_metadata:
+    """Fetch authoritative metadata for one HF dataset id."""
+
+    @staticmethod
+    def fetch(hf_id: str, api: HfApi | None = None) -> dict:
+        """Return a dict matching the spec's hf_metadata shape, or raise on hard failure.
+
+        Returns shape:
+            {
+              "downloads_30d": int|None,
+              "likes": int|None,
+              "license": str|None,
+              "last_modified": str|None,   # ISO date
+              "size_bytes": int|None,
+              "tags": list[str],
+              "gated": bool,
+            }
+        """
+        api = api or HfApi()
+        try:
+            info = api.dataset_info(hf_id, files_metadata=True)
+            gated = False
+        except GatedRepoError:
+            # Gated: try without files_metadata; if that also fails, return minimal record.
+            try:
+                info = api.dataset_info(hf_id)
+                gated = True
+            except HfHubHTTPError:
+                return {
+                    "downloads_30d": None, "likes": None, "license": None,
+                    "last_modified": None, "size_bytes": None, "tags": [], "gated": True,
+                }
+
+        card = info.card_data.to_dict() if info.card_data else {}
+        size_bytes = sum((s.size or 0) for s in (info.siblings or []) if hasattr(s, "size"))
+
+        return {
+            "downloads_30d": getattr(info, "downloads", None),
+            "likes": getattr(info, "likes", None),
+            "license": card.get("license"),
+            "last_modified": info.last_modified.date().isoformat() if info.last_modified else None,
+            "size_bytes": size_bytes or None,
+            "tags": list(getattr(info, "tags", []) or []),
+            "gated": gated,
+        }
