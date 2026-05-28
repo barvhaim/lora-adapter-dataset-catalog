@@ -1,0 +1,20 @@
+[
+  {
+    "id": "xlangai/spider",
+    "downloads": 12453,
+    "likes": 287,
+    "tags": ["task_categories:text-generation", "language:en"],
+    "cardData": {
+      "license": "cc-by-sa-4.0",
+      "paper": "https://arxiv.org/abs/1809.08887",
+      "homepage": "https://yale-lily.github.io/spider"
+    }
+  },
+  {
+    "id": "random-fork/spider-fork",
+    "downloads": 12,
+    "likes": 0,
+    "tags": [],
+    "cardData": {}
+  }
+]

@@ -46,7 +46,7 @@ For one entry, returns `{hf_id, score, candidates}`. Process:
 1. `HfApi().list_datasets(search=name, limit=10)`.
 2. Score each candidate: name similarity (`rapidfuzz.fuzz.token_set_ratio`, normalized 0–1) + corroborating signals (arxiv ID from entry's `paper.url` appearing in candidate `cardData`, GitHub URL from entry's `links` appearing in candidate `cardData`).
 3. Combined score = `0.6 * name_sim + 0.4 * signal_score`.
-4. If top score ≥ **0.85** AND at least one corroborating signal hit → return `hf_id`. Otherwise return `null` with top 3 candidates retained for the report.
+4. If the top candidate has either (a) combined score ≥ **0.85**, OR (b) a corroborating signal of 1.0 (arxiv ID or GitHub URL hit) — return `hf_id`. Otherwise return `null` with top 3 candidates retained for the report. Rationale: an arxiv ID present in the dataset card is essentially never a coincidence — it directly identifies the source paper — so a strong signal alone is a sufficient match even when the name overlap is moderate (e.g. "BIRD-SQL" → `bird-bench/BIRD`, name-sim ≈ 0.67).
 5. Tiebreaker between equally-scored candidates: more downloads wins.
 6. Names containing `/` or `·` are split and each part tried; best match across attempts wins.
 
@@ -164,7 +164,7 @@ Removed from every entry — that field referenced the deleted PDFs.
 
 ## Catalog Write Safety
 
-1. Self-test: parse `data.js` → re-emit unchanged → byte-diff against original. Abort if non-trivial diff (parser bug).
+1. Self-test: parse `data.js` → re-emit → re-parse. Abort if the re-parsed dict is not logically equal to the first parse (parser bug). Output is not byte-identical to the original — the emitter intentionally normalizes whitespace and rewrites the header — so the check is logical equality, not byte equality.
 2. Write `data.js.bak` (overwrites previous backup) before any mutation.
 3. Write enriched output to `data.js.tmp`, then atomic rename to `data.js`.
 
@@ -175,7 +175,7 @@ Re-running on an already-enriched `data.js` re-validates everything and replaces
 ## Testing
 
 ### Unit tests (no network)
-- `catalog_io`: round-trip fixture → parse → re-emit byte-equal; idempotent re-run on enriched input; comment preservation; entry-order preservation.
+- `catalog_io`: round-trip fixture → parse → re-emit → re-parse equal (logical, not byte); idempotent re-run on enriched input; entry-order preservation; top-level `gaps` key (which the orchestrator does not iterate but must preserve) round-trips intact.
 - `hf_matcher`: canned `list_datasets` responses → assert correct winner for Spider 1.0, BIRD-SQL, ambiguous case (should return `null`).
 - `reporter`: snapshot test on synthetic enrichment result.
 
@@ -206,6 +206,6 @@ Round-trip parse/re-emit check runs before every real mutation. Abort on diff.
 
 ## Open Questions / Risks
 
-- **Match threshold tuning** (0.85 + corroborating signal): may be too strict and produce many `null`s, or too loose and produce false matches. First real run on the full catalog is the only honest validation; threshold may need adjusting after looking at the report.
+- **Match rule tuning** (combined score ≥ 0.85 OR corroborating signal = 1.0): may be too strict and produce many `null`s, or too loose and produce false matches. First real run on the full catalog is the only honest validation; rule may need adjusting after looking at the report.
 - **HF rate limits**: ~80 entries × ~2 API calls = ~160 requests. Within unauthenticated limits, but if an `HF_TOKEN` env var is present, use it.
 - **Parser fragility**: `data.js` is hand-edited. If someone adds a JS expression (template literal, function call) that `json5` can't parse, the self-test catches it before damage but the run aborts. Acceptable.

@@ -13,8 +13,8 @@ Live site: https://barvhaim.github.io/lora-adapter-dataset-catalog/
 | File | Purpose |
 | --- | --- |
 | `index.html` | The catalog page. Self-contained, no build step. |
-| `data.js` | Catalog data (`window.CATALOG`). Edit this to add/update entries. |
-| `build_pdf.py` | Optional: regenerates a PDF from a local `research.md` (source kept private). |
+| `data.js` | Catalog data (`window.CATALOG`). Single source of truth. |
+| `validate.py` | Validates and enriches `data.js` against the Hugging Face Hub. |
 
 ## Local preview
 
@@ -22,6 +22,28 @@ Live site: https://barvhaim.github.io/lora-adapter-dataset-catalog/
 uv run python -m http.server 8000
 # open http://localhost:8000
 ```
+
+## Validating the catalog
+
+`validate.py` enriches `data.js` in place by:
+
+- searching Hugging Face Hub for each entry and storing a verified `hf_id` when confidence is high;
+- HEAD-checking every link;
+- diffing the catalog's stated metadata against the HF dataset card.
+
+It does not download dataset contents.
+
+```sh
+uv run python validate.py
+```
+
+Outputs:
+
+- `data.js` — enriched in place; each entry gets a `validation` block.
+- `data.js.bak` — backup of the previous version.
+- `validation_report.json` — per-entry details and a summary (matched / unmatched / dead links / metadata diffs).
+
+The HTML rendering automatically picks up the new fields: a 🤗 HF chip when an entry resolves on the Hub, a green `✓ <date>` badge per entry, and strikethrough on links that returned an error.
 
 ## Editing
 
@@ -39,7 +61,8 @@ Add a dataset by appending an entry to the appropriate `groups[].entries` array 
   license: "License or 'License unconfirmed'",
   usage: "training" | "eval",
   usage_label: "Free-form usage label",
-  notes: "One-sentence editorial note",
-  sources: ["r1", "r2"]   // which source(s) the entry is drawn from
+  notes: "One-sentence editorial note"
 }
 ```
+
+Re-run `validate.py` after edits to refresh the per-entry `validation` block.
