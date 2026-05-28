@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LoRA Adapter Dataset Catalog</title>
+<meta name="description" content="Training and evaluation datasets for LoRA adapters across relational DB interaction, vulnerability management, and agentic tool use." />
+<style>
+  :root {
+    --ink: #1a1d22;
+    --muted: #5b6470;
+    --rule: #e5e8ec;
+    --bg: #ffffff;
+    --soft: #f6f8fa;
+    --accent: #0b5fa5;
+    --accent-soft: #e6effa;
+    --green: #1f8f4e;
+    --green-soft: #e3f5ec;
+    --amber: #b46a00;
+    --amber-soft: #fbeed6;
+    --red: #a32222;
+    --red-soft: #fbe5e5;
+    --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 14px rgba(15, 23, 42, .06);
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e7eaef;
+      --muted: #8d96a3;
+      --rule: #2a2f37;
+      --bg: #0f1217;
+      --soft: #161a21;
+      --accent: #5aa9ee;
+      --accent-soft: #15273e;
+      --green: #4cc77c;
+      --green-soft: #14291f;
+      --amber: #e0a049;
+      --amber-soft: #2a2014;
+      --red: #e07474;
+      --red-soft: #2a1616;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 14px rgba(0, 0, 0, .35);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.5;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  header.hero {
+    border-bottom: 1px solid var(--rule);
+    padding: 56px 24px 36px;
+    background: linear-gradient(180deg, var(--soft), var(--bg));
+  }
+  header.hero .wrap { max-width: 1100px; margin: 0 auto; }
+  header.hero h1 {
+    font-size: 32px;
+    line-height: 1.15;
+    margin: 0 0 8px;
+    letter-spacing: -0.01em;
+  }
+  header.hero p.lede {
+    color: var(--muted);
+    margin: 0 0 18px;
+    max-width: 70ch;
+    font-size: 15.5px;
+  }
+  header.hero .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  header.hero .meta .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    background: var(--soft);
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+  }
+
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: saturate(140%) blur(10px);
+    -webkit-backdrop-filter: saturate(140%) blur(10px);
+    border-bottom: 1px solid var(--rule);
+  }
+  .toolbar .wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 12px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .toolbar input[type="search"] {
+    flex: 1 1 240px;
+    min-width: 200px;
+    padding: 9px 12px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+  }
+  .toolbar input[type="search"]:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+    border-color: var(--accent);
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+  .filter-btn {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 1px solid var(--rule);
+    background: var(--bg);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .filter-btn:hover { border-color: var(--accent); }
+  .filter-btn.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .filter-label {
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    margin-right: 4px;
+  }
+  .results-summary {
+    color: var(--muted);
+    font-size: 13px;
+    margin-left: auto;
+  }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 24px 96px; }
+
+  section.domain { margin-top: 36px; }
+  section.domain:first-child { margin-top: 8px; }
+
+  h2.domain-title {
+    font-size: 22px;
+    letter-spacing: -0.01em;
+    margin: 0 0 4px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--ink);
+    display: inline-block;
+  }
+  .domain-blurb { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+
+  h3.group-title {
+    font-size: 16px;
+    margin: 22px 0 10px;
+    color: var(--accent);
+    letter-spacing: -0.005em;
+  }
+
+  .entries {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  @media (min-width: 900px) {
+    .entries { grid-template-columns: 1fr 1fr; }
+  }
+
+  article.entry {
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 14px 16px 12px;
+    background: var(--bg);
+    transition: box-shadow .15s ease, border-color .15s ease, transform .15s ease;
+  }
+  article.entry:hover {
+    box-shadow: var(--shadow);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--rule));
+  }
+
+  .entry-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .entry-name {
+    font-weight: 600;
+    font-size: 15.5px;
+    letter-spacing: -0.005em;
+  }
+  .entry-target {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .badges {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .badge {
+    font-size: 11px;
+    line-height: 1;
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-weight: 500;
+    letter-spacing: .02em;
+  }
+  .badge.usage-training { background: var(--green-soft); color: var(--green); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
+  .badge.usage-eval { background: var(--amber-soft); color: var(--amber); border-color: color-mix(in srgb, var(--amber) 30%, transparent); }
+  .badge.src { background: var(--soft); color: var(--muted); border-color: var(--rule); font-variant: small-caps; font-size: 10.5px; padding: 3px 7px; }
+
+  .entry-grid {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 4px 12px;
+    font-size: 13px;
+    margin-top: 8px;
+  }
+  .entry-grid dt {
+    color: var(--muted);
+    font-weight: 500;
+    padding-top: 2px;
+  }
+  .entry-grid dd {
+    margin: 0;
+    padding-top: 2px;
+    color: var(--ink);
+  }
+  .entry-grid dd .dim { color: var(--muted); }
+
+  .links-row { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; }
+  .link-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: 1px solid var(--rule);
+    padding: 1px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--bg);
+  }
+  .link-chip:hover { background: var(--accent-soft); text-decoration: none; }
+
+  .notes {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--rule);
+    color: var(--muted);
+    font-size: 12.5px;
+    font-style: italic;
+  }
+
+  /* Gaps section */
+  .gaps {
+    margin-top: 56px;
+    padding: 24px 0 0;
+    border-top: 2px solid var(--ink);
+  }
+  .gaps h2 { margin: 0 0 16px; font-size: 22px; }
+  .gaps table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  .gaps th, .gaps td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  .gaps th {
+    font-weight: 600;
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    background: var(--soft);
+  }
+  .gaps tr:hover td { background: var(--soft); }
+  .coverage { font-weight: 600; }
+  .coverage.strong { color: var(--green); }
+  .coverage.moderate { color: var(--amber); }
+  .coverage.thin { color: var(--red); }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+    border: 1px dashed var(--rule);
+    border-radius: 12px;
+    margin-top: 24px;
+  }
+
+  footer {
+    border-top: 1px solid var(--rule);
+    padding: 24px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  /* Hidden state for filtering */
+  .hidden { display: none !important; }
+
+  /* Print */
+  @media print {
+    .toolbar { position: static; }
+    .filter-btn, input[type="search"] { display: none; }
+    article.entry { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>LoRA Adapter Dataset Catalog</h1>
+    <p class="lede" id="subtitle"></p>
+    <div class="meta">
+      <span class="pill" id="meta-updated"></span>
+      <span class="pill" id="meta-counts"></span>
+      <span class="pill"><strong>Survey</strong> · narrative cross-reference</span>
+      <span class="pill"><strong>Primary</strong> · verified links and headlines</span>
+    </div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="wrap">
+    <input type="search" id="q" placeholder="Search datasets, targets, notes…" autocomplete="off" />
+    <span class="filter-label">Domain</span>
+    <div class="filters" id="domain-filters"></div>
+    <span class="filter-label">Usage</span>
+    <div class="filters" id="usage-filters">
+      <button class="filter-btn active" data-usage="all">All</button>
+      <button class="filter-btn" data-usage="training">Training</button>
+      <button class="filter-btn" data-usage="eval">Eval only</button>
+    </div>
+    <span class="results-summary" id="results-summary"></span>
+  </div>
+</div>
+
+<main id="main"></main>
+
+<footer>
+  Sources: <code>research.md</code> + <code>more_adapters_catalog.pdf</code>.
+  Headline metrics reproduced as published; license fields marked “unconfirmed” require verification.
+</footer>
+
+<script src="data.js"></script>
+<script>
+  (function () {
+    const C = window.CATALOG;
+    const main = document.getElementById('main');
+    const subtitleEl = document.getElementById('subtitle');
+    const metaUpdated = document.getElementById('meta-updated');
+    const metaCounts = document.getElementById('meta-counts');
+    const domainFilters = document.getElementById('domain-filters');
+    const usageFilters = document.getElementById('usage-filters');
+    const q = document.getElementById('q');
+    const summaryEl = document.getElementById('results-summary');
+
+    subtitleEl.textContent = C.meta.subtitle;
+    metaUpdated.innerHTML = `Updated <strong>${C.meta.updated}</strong>`;
+
+    const totalEntries = C.domains.reduce(
+      (n, d) => n + d.groups.reduce((m, g) => m + g.entries.length, 0), 0);
+    const totalGroups = C.domains.reduce((n, d) => n + d.groups.length, 0);
+    metaCounts.innerHTML =
+      `<strong>${totalEntries}</strong> datasets · <strong>${totalGroups}</strong> sub-areas · <strong>${C.domains.length}</strong> domains`;
+
+    // Domain filter buttons
+    function makeDomainButton(label, value) {
+      const b = document.createElement('button');
+      b.className = 'filter-btn' + (value === 'all' ? ' active' : '');
+      b.dataset.domain = value;
+      b.textContent = label;
+      domainFilters.appendChild(b);
+    }
+    makeDomainButton('All', 'all');
+    C.domains.forEach(d => makeDomainButton(d.title, d.id));
+
+    // Render
+    function renderEntry(entry) {
+      const usageClass = entry.usage === 'training' ? 'usage-training' : 'usage-eval';
+      const links = (entry.links || []).map(l =>
+        `<a class="link-chip" href="${l.url}" target="_blank" rel="noopener">${l.label} ↗</a>`
+      ).join('');
+      const paper = entry.paper
+        ? `<a class="link-chip" href="${entry.paper.url}" target="_blank" rel="noopener">📄 ${entry.paper.label} ↗</a>`
+        : '';
+      const sources = (entry.sources || []).map(s => {
+        const src = C.meta.sources.find(x => x.id === s);
+        return `<span class="badge src" title="${src ? src.note : s}">${src ? src.label : s}</span>`;
+      }).join('');
+
+      const haystack = [
+        entry.name, entry.target, entry.headline, entry.size,
+        entry.license, entry.usage_label, entry.notes,
+        ...(entry.links || []).map(l => l.label + ' ' + l.url)
+      ].join('  ').toLowerCase();
+
+      return `
+        <article class="entry"
+                 data-name="${escapeAttr(entry.name)}"
+                 data-usage="${entry.usage}"
+                 data-haystack="${escapeAttr(haystack)}">
+          <div class="entry-head">
+            <span class="entry-name">${escapeHtml(entry.name)}</span>
+            <span class="entry-target">${escapeHtml(entry.target)}</span>
+            <span class="badges">
+              <span class="badge ${usageClass}">${escapeHtml(entry.usage_label)}</span>
+              ${sources}
+            </span>
+          </div>
+          <dl class="entry-grid">
+            <dt>Links</dt><dd class="links-row">${links} ${paper}</dd>
+            <dt>Split</dt><dd>${escapeHtml(entry.split || '—')}</dd>
+            <dt>Headline</dt><dd>${escapeHtml(entry.headline || '—')}</dd>
+            <dt>Size</dt><dd><span class="dim">${escapeHtml(entry.size || '—')}</span></dd>
+            <dt>License</dt><dd><span class="dim">${escapeHtml(entry.license || '—')}</span></dd>
+          </dl>
+          ${entry.notes ? `<div class="notes">${escapeHtml(entry.notes)}</div>` : ''}
+        </article>`;
+    }
+
+    function renderGroup(group) {
+      return `
+        <h3 class="group-title" id="${group.id}">${escapeHtml(group.title)}</h3>
+        <div class="entries">${group.entries.map(renderEntry).join('')}</div>`;
+    }
+
+    function renderDomain(domain) {
+      return `
+        <section class="domain" data-domain="${domain.id}">
+          <h2 class="domain-title" id="${domain.id}">${escapeHtml(domain.title)}</h2>
+          <p class="domain-blurb">${escapeHtml(domain.blurb)}</p>
+          ${domain.groups.map(renderGroup).join('')}
+        </section>`;
+    }
+
+    function renderGaps(gaps) {
+      const rows = gaps.map(g => `
+        <tr>
+          <td><strong>${escapeHtml(g.area)}</strong></td>
+          <td><span class="coverage ${g.coverage}">${g.coverage[0].toUpperCase() + g.coverage.slice(1)}</span></td>
+          <td>${escapeHtml(g.summary)}</td>
+        </tr>`).join('');
+      return `
+        <section class="gaps">
+          <h2 id="gaps">Gaps &amp; Recommendations</h2>
+          <table>
+            <thead>
+              <tr><th>Area</th><th>Coverage</th><th>Take</th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </section>`;
+    }
+
+    main.innerHTML =
+      C.domains.map(renderDomain).join('') +
+      renderGaps(C.gaps);
+
+    // Filtering
+    let activeDomain = 'all';
+    let activeUsage = 'all';
+    let query = '';
+
+    function applyFilters() {
+      const search = query.trim().toLowerCase();
+      let visible = 0;
+      const sections = main.querySelectorAll('section.domain');
+      sections.forEach(sec => {
+        const domainId = sec.dataset.domain;
+        const domainOk = activeDomain === 'all' || activeDomain === domainId;
+        let anyVisibleInSection = false;
+
+        sec.querySelectorAll('h3.group-title').forEach(h => {
+          // we'll set visibility of groups based on whether any of their entries is visible
+          const grid = h.nextElementSibling;
+          let anyVisibleInGroup = false;
+          grid.querySelectorAll('article.entry').forEach(art => {
+            const usage = art.dataset.usage;
+            const haystack = art.dataset.haystack;
+            const usageOk = activeUsage === 'all' || activeUsage === usage;
+            const searchOk = !search || haystack.indexOf(search) !== -1;
+            const ok = domainOk && usageOk && searchOk;
+            art.classList.toggle('hidden', !ok);
+            if (ok) { anyVisibleInGroup = true; visible++; }
+          });
+          h.classList.toggle('hidden', !anyVisibleInGroup);
+          grid.classList.toggle('hidden', !anyVisibleInGroup);
+          if (anyVisibleInGroup) anyVisibleInSection = true;
+        });
+        sec.classList.toggle('hidden', !anyVisibleInSection || !domainOk);
+      });
+
+      // Empty state
+      let empty = main.querySelector('.empty-state');
+      if (visible === 0) {
+        if (!empty) {
+          empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'No datasets match your filters.';
+          main.insertBefore(empty, main.firstChild);
+        }
+      } else if (empty) {
+        empty.remove();
+      }
+
+      summaryEl.textContent = `${visible} of ${totalEntries} shown`;
+    }
+
+    domainFilters.addEventListener('click', e => {
+      const b = e.target.closest('.filter-btn');
+      if (!b) return;
+      domainFilters.querySelectorAll('.filter-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      activeDomain = b.dataset.domain;
+      applyFilters();
+    });
+    usageFilters.addEventListener('click', e => {
+      const b = e.target.closest('.filter-btn');
+      if (!b) return;
+      usageFilters.querySelectorAll('.filter-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      activeUsage = b.dataset.usage;
+      applyFilters();
+    });
+    q.addEventListener('input', () => { query = q.value; applyFilters(); });
+
+    applyFilters();
+
+    function escapeHtml(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function escapeAttr(s) { return escapeHtml(s); }
+  })();
+</script>
+
+</body>
+</html>
