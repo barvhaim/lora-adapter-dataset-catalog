@@ -54,6 +54,8 @@ from rapidfuzz import fuzz
 _ARXIV_RE = _re.compile(r"arxiv\.org/abs/([\d.]+)", _re.IGNORECASE)
 _GH_RE = _re.compile(r"github\.com/([\w.-]+/[\w.-]+)", _re.IGNORECASE)
 _MATCH_THRESHOLD = 0.85
+_PERFECT_NAME_MATCH = 0.95
+_PERFECT_NAME_MIN_DOWNLOADS = 500  # avoid matching tiny forks on name alone
 
 
 class hf_matcher:
@@ -130,10 +132,21 @@ class hf_matcher:
         scored.sort(key=lambda s: (-s["score"], -s["downloads"]))
         top3 = scored[:3]
 
-        # Match if: (1) strong corroborating signal, OR (2) score above threshold
+        # Match rules, in order of strength:
+        #   (1) strong corroborating signal (arxiv/github in cardData) -> match
+        #   (2) combined score above threshold -> match
+        #   (3) near-perfect name match AND non-trivial downloads -> match
+        # Rule (3) requires a download floor to avoid picking up obscure forks
+        # whose slug happens to match exactly. Without it, a fork with 3 downloads
+        # can beat the canonical dataset with 50k downloads if the canonical's slug
+        # differs (e.g. "BIRD-SQL" -> chinmayc3/bird-sql wins over bird-bench/BIRD).
         if scored:
             top = scored[0]
-            if top["signal"] >= 1.0 or top["score"] >= _MATCH_THRESHOLD:
+            if top["signal"] >= 1.0:
+                return {"hf_id": top["id"], "score": top["score"], "candidates": top3}
+            if top["score"] >= _MATCH_THRESHOLD:
+                return {"hf_id": top["id"], "score": top["score"], "candidates": top3}
+            if top["name_sim"] >= _PERFECT_NAME_MATCH and top["downloads"] >= _PERFECT_NAME_MIN_DOWNLOADS:
                 return {"hf_id": top["id"], "score": top["score"], "candidates": top3}
         return {"hf_id": None, "score": scored[0]["score"] if scored else 0.0, "candidates": top3}
 
@@ -320,9 +333,14 @@ def _candidate_to_dict(c) -> dict:
 def _diff_metadata(entry: dict, hf_meta: dict) -> list[dict]:
     diffs = []
     catalog_license = (entry.get("license") or "").lower()
-    hf_license = (hf_meta.get("license") or "").lower()
-    if hf_license and hf_license not in catalog_license:
-        diffs.append({"field": "license", "catalog": entry.get("license"), "hf": hf_meta.get("license")})
+    hf_lic = hf_meta.get("license")
+    # HF cardData["license"] can be a string or a list of strings.
+    if isinstance(hf_lic, list):
+        hf_license_str = ", ".join(str(x) for x in hf_lic).lower()
+    else:
+        hf_license_str = (hf_lic or "").lower()
+    if hf_license_str and hf_license_str not in catalog_license:
+        diffs.append({"field": "license", "catalog": entry.get("license"), "hf": hf_lic})
     return diffs
 
 

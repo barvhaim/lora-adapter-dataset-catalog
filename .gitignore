@@ -12,3 +12,8 @@ wheels/
 # Sources kept local
 *.pdf
 research.md
+
+# validate.py outputs
+data.js.bak
+data.js.tmp
+validation_report.json
