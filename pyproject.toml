@@ -15,3 +15,9 @@ dependencies = [
 dev = [
     "pytest>=8.0",
 ]
+
+[tool.pytest.ini_options]
+addopts = "-m 'not network'"
+markers = [
+    "network: tests that hit the real Hugging Face API (opt-in)",
+]
