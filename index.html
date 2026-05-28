@@ -258,6 +258,10 @@
   .entry-grid dd .dim { color: var(--muted); }
 
   .links-row { display: inline-flex; flex-wrap: wrap; gap: 4px 8px; }
+  .link-chip.dead { text-decoration: line-through; opacity: 0.55; }
+  .link-chip.dead::after { content: " ⚠"; }
+  .link-chip.hf { background: #fff7d6; }
+  .badge.verified { background: #e6f4ea; color: #1b6b2c; font-size: 0.78em; }
   .link-chip {
     display: inline-flex;
     align-items: center;
@@ -349,8 +353,7 @@
     <div class="meta">
       <span class="pill" id="meta-updated"></span>
       <span class="pill" id="meta-counts"></span>
-      <span class="pill"><strong>Survey</strong> · narrative cross-reference</span>
-      <span class="pill"><strong>Primary</strong> · verified links and headlines</span>
+      <span class="pill" id="meta-validated"></span>
     </div>
   </div>
 </header>
@@ -385,6 +388,7 @@
     const subtitleEl = document.getElementById('subtitle');
     const metaUpdated = document.getElementById('meta-updated');
     const metaCounts = document.getElementById('meta-counts');
+    const metaValidated = document.getElementById('meta-validated');
     const domainFilters = document.getElementById('domain-filters');
     const usageFilters = document.getElementById('usage-filters');
     const q = document.getElementById('q');
@@ -392,6 +396,11 @@
 
     subtitleEl.textContent = C.meta.subtitle;
     metaUpdated.innerHTML = `Updated <strong>${C.meta.updated}</strong>`;
+    if (C.meta.last_validated) {
+      metaValidated.innerHTML = `Validated <strong>${C.meta.last_validated}</strong>`;
+    } else {
+      metaValidated.style.display = 'none';
+    }
 
     const totalEntries = C.domains.reduce(
       (n, d) => n + d.groups.reduce((m, g) => m + g.entries.length, 0), 0);
@@ -413,16 +422,28 @@
     // Render
     function renderEntry(entry) {
       const usageClass = entry.usage === 'training' ? 'usage-training' : 'usage-eval';
-      const links = (entry.links || []).map(l =>
-        `<a class="link-chip" href="${l.url}" target="_blank" rel="noopener">${l.label} ↗</a>`
-      ).join('');
-      const paper = entry.paper
-        ? `<a class="link-chip" href="${entry.paper.url}" target="_blank" rel="noopener">📄 ${entry.paper.label} ↗</a>`
+      const v = entry.validation || {};
+      const linkStatus = {};
+      (v.links_status || []).forEach(ls => { linkStatus[ls.url] = ls.status; });
+      const isDead = (status) =>
+        (typeof status === 'number' && status >= 400) ||
+        (typeof status === 'string' && status !== 200 && status !== undefined);
+      const hfLink = (v.hf_id && v.hf_id !== 'ERROR' && v.hf_url)
+        ? `<a class="link-chip hf" href="${v.hf_url}" target="_blank" rel="noopener">🤗 HF</a>`
         : '';
-      const sources = (entry.sources || []).map(s => {
-        const src = C.meta.sources.find(x => x.id === s);
-        return `<span class="badge src" title="${src ? src.note : s}">${src ? src.label : s}</span>`;
+      const verifiedBadge = v.verified_at
+        ? `<span class="badge verified" title="Validated ${v.verified_at}">✓ ${v.verified_at}</span>`
+        : '';
+      const links = (entry.links || []).map(l => {
+        const dead = isDead(linkStatus[l.url]);
+        return `<a class="link-chip${dead ? ' dead' : ''}" href="${l.url}" target="_blank" rel="noopener">${l.label}</a>`;
       }).join('');
+      const paper = entry.paper
+        ? (() => {
+            const dead = isDead(linkStatus[entry.paper.url]);
+            return `<a class="link-chip${dead ? ' dead' : ''}" href="${entry.paper.url}" target="_blank" rel="noopener">📄 ${entry.paper.label}</a>`;
+          })()
+        : '';
 
       const haystack = [
         entry.name, entry.target, entry.headline, entry.size,
@@ -440,11 +461,11 @@
             <span class="entry-target">${escapeHtml(entry.target)}</span>
             <span class="badges">
               <span class="badge ${usageClass}">${escapeHtml(entry.usage_label)}</span>
-              ${sources}
+              ${verifiedBadge}
             </span>
           </div>
           <dl class="entry-grid">
-            <dt>Links</dt><dd class="links-row">${links} ${paper}</dd>
+            <dt>Links</dt><dd class="links-row">${links} ${hfLink} ${paper}</dd>
             <dt>Split</dt><dd>${escapeHtml(entry.split || '—')}</dd>
             <dt>Headline</dt><dd>${escapeHtml(entry.headline || '—')}</dd>
             <dt>Size</dt><dd><span class="dim">${escapeHtml(entry.size || '—')}</span></dd>
