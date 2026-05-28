@@ -27,3 +27,19 @@ def test_emit_starts_with_window_catalog_assignment():
     emitted = catalog_io.emit(catalog)
     assert "window.CATALOG = {" in emitted
     assert emitted.rstrip().endswith("};")
+
+
+def test_idempotent_re_emit_on_already_enriched_catalog():
+    """An entry already containing a `validation` block must not be duplicated or nested."""
+    catalog = catalog_io.parse(FIXTURE.read_text())
+    entry = catalog["domains"][0]["groups"][0]["entries"][0]
+    entry["validation"] = {
+        "verified_at": "2026-05-28",
+        "hf_id": "xlangai/spider",
+        "links_status": [],
+    }
+    emitted = catalog_io.emit(catalog)
+    re_parsed = catalog_io.parse(emitted)
+    re_entry = re_parsed["domains"][0]["groups"][0]["entries"][0]
+    assert re_entry["validation"]["hf_id"] == "xlangai/spider"
+    assert "validation" not in re_entry["validation"]  # not nested
