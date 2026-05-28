@@ -244,3 +244,50 @@ class link_checker:
 
         async with httpx.AsyncClient(**client_kwargs) as client:
             return await _asyncio.gather(*[_bounded(client, u) for u in urls])
+
+
+# ---------- reporter -----------------------------------------------------
+
+class reporter:
+    """Build the validation_report.json structure."""
+
+    @staticmethod
+    def _is_dead(status) -> bool:
+        if isinstance(status, int):
+            return status >= 400
+        return status in {"timeout", "tls_error", "dns_error", "error"}
+
+    @staticmethod
+    def build_report(enriched: list[dict], run_date: str) -> dict:
+        # Sort deterministically.
+        enriched_sorted = sorted(
+            enriched,
+            key=lambda e: (e.get("domain", ""), e.get("group", ""), e.get("name", "")),
+        )
+        matched = unmatched = errored = dead_links = diffs = 0
+        for e in enriched_sorted:
+            v = e.get("validation", {})
+            hf = v.get("hf_id")
+            if hf == "ERROR":
+                errored += 1
+            elif hf:
+                matched += 1
+            else:
+                unmatched += 1
+            for ls in v.get("links_status", []):
+                if reporter._is_dead(ls.get("status")):
+                    dead_links += 1
+            diffs += len(v.get("metadata_diffs", []))
+
+        return {
+            "run_date": run_date,
+            "summary": {
+                "total": len(enriched_sorted),
+                "matched": matched,
+                "unmatched": unmatched,
+                "errored": errored,
+                "dead_links": dead_links,
+                "metadata_diffs": diffs,
+            },
+            "entries": enriched_sorted,
+        }
